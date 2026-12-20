@@ -15,6 +15,11 @@
  * Tight crop yields a portrait label (~214x352 pt, aspect 0.61) which tiles MUCH
  * better on A4 paper than the wide-margin crop (571x364 pt, aspect 1.57) that was
  * including ~350pt of blank side whitespace.
+ * Meesho label analysis (from Sub_Order_Labels_*.pdf, page size 595x842):
+ *   - Label box occupies x=12..583pt (x0=0.018..x1=0.982), y=12..344pt (y0=0.013..y1=0.408)
+ *   - TAX INVOICE gray header bar starts right at y=342.12pt ("TAX INVOICE" text at y=346.68pt)
+ *   - PDFEngine.detectMeeshoCropRects also locates "TAX INVOICE" per page via pdf.js
+ *     to handle variable-height or multi-label Meesho pages automatically.
  */
 
 
@@ -31,7 +36,7 @@ const DEFAULT_TEMPLATES = [
     id: "meesho-thermal-default",
     name: "Meesho Thermal",
     marketplace: "Meesho",
-    cropRect: { x0: 0.02, y0: 0.02, x1: 0.98, y1: 0.46 },
+    cropRect: { x0: 0.018, y0: 0.013, x1: 0.982, y1: 0.408 },
     labelSize: "3x5",
     createdAt: new Date().toISOString()
   },
@@ -55,7 +60,7 @@ const DEFAULT_TEMPLATES = [
 
 class TemplateManager {
   constructor() {
-    this.storageKey = "trimlabel_templates_v3"; // v3: tightened Flipkart x-crop to remove blank side margins
+    this.storageKey = "trimlabel_templates_v4"; // v4: tightened Meesho crop to exclude TAX INVOICE header
     this.templates = [];
     this.init();
   }
