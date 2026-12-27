@@ -231,7 +231,7 @@ const MeeshoExtras = (() => {
   // ---------- 3. drawing (pdf-lib) ----------
   const STAR = "M 10 0 L 12.9 6.9 L 20 7.6 L 14.6 12.3 L 16.2 19.5 L 10 15.7 L 3.8 19.5 L 5.4 12.3 L 0 7.6 L 7.1 6.9 Z";
   const STORE_ICON = "M4 9 L5.5 4 L18.5 4 L20 9 M4 9 C4 12.6 9.3 12.6 9.3 9 C9.3 12.6 14.7 12.6 14.7 9 C14.7 12.6 20 12.6 20 9 M5 12 L5 20 L19 20 L19 12 M10 20 L10 15 L14 15 L14 20";
-  const CARD_H = { classic: 140, modern: 126, minimal: 58 };
+  const CARD_H = { classic: 140, modern: 126, "modern-compact": 90, "classic-compact": 90, minimal: 58 };
   const rr = (w, h, r) => `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`;
   const topBar = (w, h, r) => `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h} L 0 ${h} L 0 ${r} Q 0 0 ${r} 0 Z`;
 
@@ -300,16 +300,90 @@ const MeeshoExtras = (() => {
     const both = T && Q;
     if (!both) layout = "split";
 
-    if (style === "classic") {
+    // Message with 5 big stars under it, centred vertically in the given box body
+    const msgStars = (bx, top, bw, bh, o = {}) => {
+      const { font = bold, size = 12, lines = 3, min = 8, star = 18, sgap = 5, color = P.K, center = false, padX = 12 } = o;
+      const sw = P.starsW(star, sgap), space = 7, maxW = Math.min(bw, 440) - padX * 2;
+      // Shrink the text until text + stars leave at least 6pt above and below
+      let sz = size, t = fit(c.message, font, sz, maxW, lines, min);
+      while (t.lines.length * t.lh + space + star > bh - 12 && sz > min) { sz -= 0.5; t = fit(c.message, font, sz, maxW, lines, min); }
+      const blockH = t.lines.length * t.lh + space + star;
+      const ty = top - Math.max(4, (bh - blockH) / 2);
+      const sy = ty - t.lines.length * t.lh - space;
+      if (center) {
+        P.centered(t.lines, bx + bw / 2, ty, font, t.size, t.lh, color);
+        P.stars(bx + bw / 2 - sw / 2, sy, star, sgap, color);
+      } else {
+        P.left(t.lines, bx + padX, ty, font, t.size, t.lh, color);
+        P.stars(bx + padX, sy, star, sgap, color);
+      }
+    };
+    // Store name + heading on the left, QR on the right (compact cards)
+    const storeBlock = (bx, top, tw, bh, heading, hs, ns) => {
+      const head = fit(heading, bold, hs, tw, 2, 8);
+      const n = fit(c.storeName, reg, ns, tw, 2, 8);
+      const blockH = head.lines.length * head.lh + 4 + n.lines.length * n.lh;
+      const ty = top - Math.max(4, (bh - blockH) / 2);
+      P.left(head.lines, bx, ty, bold, head.size, head.lh);
+      P.left(n.lines, bx, ty - head.lines.length * head.lh - 4, reg, n.size, n.lh);
+    };
+
+    if (style === "modern-compact") {
+      // Short Modern strip for 6 per sheet: the label gets more room, the QR stays scannable
+      const H = CARD_H["modern-compact"], bar = 20, qs = H - 8;
+      if (layout === "split") {
+        const cw = both ? (w - gap) / 2 : w;
+        if (T) {
+          P.box(x, yTop, cw, H, { r: 8 });
+          P.fillPath(topBar(cw, bar, 8), x, yTop);
+          P.text("Thank you!", x + 10, yTop - 4.5, bold, 13, P.W);
+          msgStars(x, yTop - bar, cw, H - bar, { size: 11, lines: 3, star: 15, sgap: 4, padX: 10 });
+        }
+        if (Q) {
+          const rx = both ? x + cw + gap : x;
+          P.box(rx, yTop, cw, H, { r: 8 });
+          P.qr(rx + cw - qs - 4, yTop - 4, qs, c.link);
+          storeBlock(rx + 10, yTop, cw - qs - 26, H, "Visit our Meesho store", 13, 12);
+        }
+      } else {
+        const lw = w * 0.58;
+        P.box(x, yTop, w, H, { r: 10 });
+        P.fillPath(`M 10 0 L ${lw} 0 L ${lw} ${H} L 10 ${H} Q 0 ${H} 0 ${H - 10} L 0 10 Q 0 0 10 0 Z`, x, yTop);
+        P.text("Thank you!", x + 12, yTop - 6, bold, 14, P.W);
+        msgStars(x, yTop - 24, lw, H - 24, { size: 10.5, lines: 3, star: 14, sgap: 4, color: P.W });
+        storeBlock(x + lw + 10, yTop, w - lw - qs - 26, H, "Visit our Meesho store", 12, 11);
+        P.qr(x + w - qs - 4, yTop - 4, qs, c.link);
+      }
+    } else if (style === "classic-compact") {
+      // Short Classic strip for 6 per sheet
+      const H = CARD_H["classic-compact"], qs = H - 10;
+      if (layout === "split") {
+        const lw = both ? w * 0.46 : w;
+        if (T) {
+          P.box(x, yTop, lw, H, { dash: [4, 3] });
+          msgStars(x, yTop, lw, H, { size: 11.5, lines: 3, star: 15, sgap: 4, center: true, padX: 8 });
+        }
+        if (Q) {
+          const rx = both ? x + lw + gap : x, rw = both ? w - lw - gap : w;
+          P.box(rx, yTop, rw, H, { r: 10 });
+          P.qr(rx + rw - qs - 5, yTop - 5, qs, c.link);
+          storeBlock(rx + 12, yTop, rw - qs - 30, H, "Check our Meesho store", 14, 12);
+        }
+      } else {
+        P.box(x, yTop, w, H, { r: 10, dash: [4, 3] });
+        const lw = w * 0.54;
+        msgStars(x, yTop, lw, H, { size: 11, lines: 3, star: 14, sgap: 4, center: true, padX: 8 });
+        P.vline(x + lw, yTop - 10, yTop - H + 10, [4, 3]);
+        storeBlock(x + lw + 12, yTop, w - lw - qs - 30, H, "Check our Meesho store", 13, 11);
+        P.qr(x + w - qs - 5, yTop - 5, qs, c.link);
+      }
+    } else if (style === "classic") {
       const H = CARD_H.classic;
       if (layout === "split") {
         const lw = both ? w * 0.38 : w;
         if (T) {
-          const t = fit(c.message, bold, 12, Math.min(lw, 360) - 20, 6);
           P.box(x, yTop, lw, H, { dash: [4, 3] });
-          const blockH = t.lines.length * t.lh + 8 + 15, ty = yTop - (H - blockH) / 2;
-          P.centered(t.lines, x + lw / 2, ty, bold, t.size, t.lh);
-          P.stars(x + lw / 2 - P.starsW(14, 4) / 2, ty - t.lines.length * t.lh - 8, 14, 4);
+          msgStars(x, yTop, lw, H, { size: 12, lines: 6, min: 7, star: 16, sgap: 4, center: true, padX: 10 });
         }
         if (Q) {
           const rx = both ? x + lw + gap : x, rw = both ? w - lw - gap : w, qs = 112;
@@ -322,10 +396,8 @@ const MeeshoExtras = (() => {
         }
       } else {
         P.box(x, yTop, w, H, { r: 12, dash: [4, 3] });
-        const lw = w * 0.52, t = fit(c.message, bold, 12, lw - 28, 6);
-        const blockH = t.lines.length * t.lh + 23, ty = yTop - (H - blockH) / 2;
-        P.centered(t.lines, x + lw / 2, ty, bold, t.size, t.lh);
-        P.stars(x + lw / 2 - P.starsW(14, 4) / 2, ty - t.lines.length * t.lh - 8, 14, 4);
+        const lw = w * 0.52;
+        msgStars(x, yTop, lw, H, { size: 12, lines: 6, min: 7, star: 16, sgap: 4, center: true, padX: 14 });
         P.vline(x + lw, yTop - 14, yTop - H + 14, [4, 3]);
         const rx = x + lw + 14, qs = 104, cy = yTop - (H - 80) / 2;
         P.icon(rx, cy, 1.05);
@@ -341,9 +413,7 @@ const MeeshoExtras = (() => {
           P.box(x, yTop, cw, H, { r: 10 });
           P.fillPath(topBar(cw, bar, 10), x, yTop);
           P.text("Thank you!", x + 12, yTop - 6, bold, 13, P.W);
-          P.stars(x + cw - P.starsW(11, 3) - 12, yTop - 6.5, 11, 3, P.W);
-          const t = fit(c.message, reg, 11.5, Math.min(cw, 420) - 24, 5);
-          P.left(t.lines, x + 12, yTop - bar - 14, reg, t.size, t.lh);
+          msgStars(x, yTop - bar, cw, H - bar, { font: reg, size: 11.5, lines: 4, star: 19, sgap: 5 });
         }
         if (Q) {
           const rx = both ? x + cw + gap : x;
@@ -361,10 +431,8 @@ const MeeshoExtras = (() => {
         const lw = w * 0.56;
         P.box(x, yTop, w, H, { r: 12 });
         P.fillPath(`M 12 0 L ${lw} 0 L ${lw} ${H} L 12 ${H} Q 0 ${H} 0 ${H - 12} L 0 12 Q 0 0 12 0 Z`, x, yTop);
-        P.text("Thank you!", x + 16, yTop - 14, bold, 17, P.W);
-        const t = fit(c.message, reg, 11.5, lw - 32, 4);
-        P.left(t.lines, x + 16, yTop - 40, reg, t.size, t.lh, P.W);
-        P.stars(x + 16, yTop - 46 - t.lines.length * t.lh, 14, 4, P.W);
+        P.text("Thank you!", x + 16, yTop - 12, bold, 17, P.W);
+        msgStars(x, yTop - 32, lw, H - 32, { font: reg, size: 11.5, lines: 3, star: 18, sgap: 5, color: P.W, padX: 16 });
         const qs = 104, rx = x + lw + 14, tw = w - lw - qs - 34;
         P.text("Scan to visit our store", rx, yTop - 30, reg, oneLine("Scan to visit our store", reg, 10.5, tw));
         const n = fit(c.storeName, bold, 13, tw, 2, 9);
@@ -435,15 +503,20 @@ const MeeshoExtras = (() => {
     const link = cleanLink(s.link);
     const storeName = pdfSafe(s.storeName) || pdfSafe(opts.fallbackStore) || "Our store";
     const content = { message: messageText(s) || MESSAGES[0], storeName, link, showThanks: s.thanks, showQr: s.qr && !!link };
-    const style = opts.mode === "Thermal 3x5" ? "minimal" : s.style;
+    // Thermal 3x5 is small: slim strip. A4 6 per sheet: compact Modern so the label prints bigger.
+    const sixUp = /6-up/.test(String(opts.mode || ""));
+    const baseStyle = opts.mode === "Thermal 3x5" ? "minimal" : s.style;
     const withCards = content.showThanks || content.showQr;
-    const cardH = withCards ? CARD_H[style] : 0;
-    const gapTop = withCards ? 12 : 0, padBot = withCards ? 4 : 0;
 
     for (const idx of order) {
       const u = units[idx];
       const [emb] = await out.embedPdf(u.doc, [u.i]);
       const w = emb.width, h = emb.height;
+      // Tall labels (with invoice) are height-limited on 6 per sheet, so a shorter strip makes them print bigger
+      const compact = sixUp && h / w > 0.8 && (baseStyle === "modern" || baseStyle === "classic");
+      const style = compact ? baseStyle + "-compact" : baseStyle;
+      const cardH = withCards ? CARD_H[style] : 0;
+      const gapTop = withCards ? (compact ? 6 : 12) : 0, padBot = withCards ? 2 : 0;
       const pg = out.addPage([w, h + gapTop + cardH + padBot]);
       pg.drawPage(emb, { x: 0, y: gapTop + cardH + padBot, width: w, height: h });
       if (withCards) drawCards(pg, f, { x: 4, yTop: cardH + padBot, w: w - 8 }, style, s.layout, content);
