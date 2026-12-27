@@ -649,7 +649,7 @@ class PDFEngine {
 
     for (let docIdx = 0; docIdx < croppedPdfBytesList.length; docIdx++) {
       const pdfBytes = croppedPdfBytesList[docIdx];
-      const pdf = await pdfjsLib.getDocument({ data: pdfBytes, isEvalSupported: false, enableXfa: false }).promise;
+      const pdf = await pdfjsLib.getDocument({ data: pdfBytes.slice(0), isEvalSupported: false, enableXfa: false }).promise;
       try {
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
           const idx = unitIndex++;

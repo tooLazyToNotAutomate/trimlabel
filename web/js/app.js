@@ -23,6 +23,14 @@ class App {
     this._currentSheet = 1;
     this._detectPromise = null;
 
+    // Meesho extras: cards, picklist, checks (all local, nothing uploaded)
+    this.extras = window.MeeshoExtras ? MeeshoExtras.load() : null;
+    this.labelCache = new Map();     // same key as croppedCache -> parsed label details
+    this.currentLabels = [];         // one entry per label unit (original order)
+    this.unitOrder = null;           // output position -> original unit index (when labels are re-ordered)
+    this.dismissedFlags = new Set();
+    this.picklistBytes = null;
+
     this.settings = {
       defaultMode: "A4 Sheet (4-up Grid)",
       cutMarks: true,
@@ -43,6 +51,7 @@ class App {
     this.bindPreview();
     this.bindHistory();
     this.bindSettings();
+    this.bindExtras();
 
     this.renderHistory();
 
@@ -588,6 +597,19 @@ class App {
       invInput.disabled = !isMeesho;
     }
 
+    const extrasBlock = document.getElementById("preview-extras-block");
+    if (extrasBlock) extrasBlock.hidden = !(isMeesho && window.MeeshoExtras);
+    if (!isMeesho) {
+      const checks = document.getElementById("preview-checks-block");
+      if (checks) checks.hidden = true;
+      const pick = document.getElementById("btn-preview-picklist");
+      if (pick) pick.hidden = true;
+    }
+    const styleRow = document.getElementById("preview-extra-style-row");
+    const thermal35 = document.getElementById("preview-extra-thermal-note");
+    if (styleRow) styleRow.classList.toggle("is-disabled", mode === "Thermal 3x5");
+    if (thermal35) thermal35.hidden = mode !== "Thermal 3x5";
+
     const dlLabel = document.getElementById("btn-preview-download-label");
     if (dlLabel) dlLabel.textContent = isPng ? "Download ZIP" : "Download PDF";
   }
@@ -642,12 +664,15 @@ class App {
 
   async _getCroppedBuffersForPreview(tmpl, includeInvoice, seq) {
     const buffers = [];
+    const isMeesho = tmpl.id === "meesho-thermal-default";
+    const wantLabels = isMeesho && !!window.MeeshoExtras;
+    const labels = [];
     for (let i = 0; i < this.processFiles.length; i++) {
       const file = this.processFiles[i];
-      const invKey = tmpl.id === "meesho-thermal-default" ? String(includeInvoice) : "na";
+      const invKey = isMeesho ? String(includeInvoice) : "na";
       const cacheKey = `${this.fileKey(file)}|${tmpl.id}|${invKey}`;
       let cropped = this.croppedCache.get(cacheKey);
-      if (!cropped) {
+      if (!cropped || (wantLabels && !this.labelCache.has(cacheKey))) {
         this.setPreviewLoading(true, this.processFiles.length > 1
           ? `Preparing file ${i + 1} of ${this.processFiles.length}…`
           : "Detecting labels…");
@@ -659,11 +684,173 @@ class App {
         if (seq !== this._previewSeq) return null;
         cropped = await PDFEngine.cropPDF(buf, cropSpec);
         if (seq !== this._previewSeq) return null;
+        if (wantLabels) {
+          this.setPreviewLoading(true, "Reading orders…");
+          const parsed = await MeeshoExtras.parseUnits(buf, cropSpec);
+          if (seq !== this._previewSeq) return null;
+          this.labelCache.set(cacheKey, parsed);
+        }
         this.croppedCache.set(cacheKey, cropped);
+      }
+      if (wantLabels) {
+        // Keep one entry per cropped page so label numbers always line up
+        const pages = (await PDFLib.PDFDocument.load(cropped)).getPageCount();
+        const parsed = this.labelCache.get(cacheKey) || [];
+        for (let p = 0; p < pages; p++) labels.push(parsed[p] || null);
       }
       buffers.push(cropped);
     }
+    this.currentLabels = labels;
     return buffers;
+  }
+
+  // ---------- Meesho extras ----------
+  isMeeshoSelected(selectId = "preview-template-select") {
+    return document.getElementById(selectId)?.value === "meesho-thermal-default" && !!window.MeeshoExtras;
+  }
+
+  bindExtras() {
+    if (!this.extras) return;
+    const controls = () => document.querySelectorAll("[data-extra]");
+    const readValue = el => el.type === "checkbox" ? el.checked : el.value;
+
+    controls().forEach(el => {
+      const isText = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && (el.type === "text" || el.type === "url"));
+      el.addEventListener(isText ? "input" : "change", () => {
+        if (el.type === "radio" && !el.checked) return;
+        const key = el.dataset.extra;
+        this.extras = MeeshoExtras.sanitize({ ...this.extras, [key]: readValue(el) });
+        MeeshoExtras.save(this.extras);
+        this.syncExtrasControls(el);
+        if (this.currentView === "preview") this.schedulePreview(isText ? 600 : 180);
+      });
+    });
+    this.syncExtrasControls();
+
+    document.getElementById("btn-preview-picklist")?.addEventListener("click", () => {
+      if (!this.picklistBytes) return;
+      this.saveBlob(this.picklistBytes, "application/pdf", "TrimLabel_Meesho_Picklist.pdf");
+    });
+  }
+
+  // Push saved extras into every matching control (process + preview), except the one being typed in
+  syncExtrasControls(source = null) {
+    const x = this.extras;
+    if (!x) return;
+    document.querySelectorAll("[data-extra]").forEach(el => {
+      if (el === source) return;
+      const v = x[el.dataset.extra];
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.type === "radio") el.checked = el.value === String(v);
+      else if (el.value !== String(v ?? "")) el.value = String(v ?? "");
+    });
+
+    document.querySelectorAll(".extra-custom-wrap").forEach(w => { w.hidden = x.msg !== "custom"; });
+    document.querySelectorAll(".extra-custom-count").forEach(c => { c.textContent = `${x.custom.length}/${MeeshoExtras.CUSTOM_MAX}`; });
+    document.querySelectorAll(".extra-thanks-only").forEach(e => e.classList.toggle("is-disabled", !x.thanks));
+    document.querySelectorAll(".extra-qr-only").forEach(e => e.classList.toggle("is-disabled", !x.qr));
+
+    const linkStatus = document.getElementById("extra-link-status");
+    if (linkStatus) {
+      const ok = MeeshoExtras.cleanLink(x.link);
+      linkStatus.classList.toggle("is-warn", !!x.link && !ok);
+      linkStatus.textContent = !x.link
+        ? "Paste your Meesho store link once. It is saved on this device for every print."
+        : ok ? `Saved. The QR opens ${ok}` : "This does not look like a web link. The QR card is skipped until it is fixed.";
+    }
+    const qrNote = document.getElementById("preview-extra-qr-note");
+    if (qrNote) qrNote.hidden = !x.qr || !!MeeshoExtras.cleanLink(x.link);
+  }
+
+  saveBlob(bytes, mimeType, filename) {
+    const blob = new Blob([bytes], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** Flags still worth showing: not dismissed and not already handled by removing labels. */
+  activeFlags() {
+    if (!this.currentLabels.length) return [];
+    return MeeshoExtras.runChecks(this.currentLabels).filter(f => {
+      if (this.dismissedFlags.has(f.id)) return false;
+      const kept = f.units.filter(u => !this.excludedUnits.has(u));
+      return f.type === "Risky COD" ? kept.length > 0 : kept.length > 1;
+    });
+  }
+
+  renderChecks(flags) {
+    const block = document.getElementById("preview-checks-block");
+    const list = document.getElementById("preview-checks-list");
+    const count = document.getElementById("preview-checks-count");
+    if (!block || !list) return;
+    block.hidden = false;
+    if (count) {
+      count.textContent = flags.length ? String(flags.length) : "";
+      count.hidden = !flags.length;
+    }
+    list.textContent = "";
+    if (!flags.length) {
+      const ok = document.createElement("p");
+      ok.className = "checks-ok";
+      ok.textContent = this.currentLabels.some(Boolean)
+        ? "All clear. No duplicate or risky COD orders found."
+        : "Could not read order details from this PDF, so checks were skipped.";
+      list.appendChild(ok);
+      return;
+    }
+    flags.forEach(f => {
+      const item = document.createElement("div");
+      item.className = `check-item is-${f.level}`;
+      const head = document.createElement("div");
+      head.className = "check-head";
+      const type = document.createElement("strong");
+      type.textContent = f.type;
+      const where = document.createElement("span");
+      where.className = "check-where";
+      where.textContent = `Label ${f.units.map(u => u + 1).join(", ")}`;
+      head.append(type, where);
+      const name = document.createElement("div");
+      name.className = "check-name";
+      name.textContent = f.name || "";
+      const why = document.createElement("ul");
+      why.className = "check-why";
+      f.why.forEach(w => { const li = document.createElement("li"); li.textContent = w; why.appendChild(li); });
+
+      const actions = document.createElement("div");
+      actions.className = "check-actions";
+      const fine = document.createElement("button");
+      fine.type = "button";
+      fine.className = "btn btn-ghost btn-sm";
+      fine.textContent = "Looks fine";
+      fine.addEventListener("click", () => { this.dismissedFlags.add(f.id); this.refreshPreview(); });
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "btn btn-ghost btn-sm check-remove";
+      const risky = f.type === "Risky COD";
+      rm.textContent = risky ? "Remove label" : f.type === "Exact duplicate" ? "Remove extra copies" : "Keep first only";
+      rm.addEventListener("click", () => {
+        (risky ? f.units : f.units.slice(1)).forEach(u => this.excludedUnits.add(u));
+        this.refreshPreview();
+      });
+      actions.append(fine, rm);
+      item.append(head, name, why, actions);
+      list.appendChild(item);
+    });
+  }
+
+  /** Put the picklist page(s) in front of the label sheets. */
+  async prependPages(frontBytes, mainBytes) {
+    const { PDFDocument } = PDFLib;
+    const out = await PDFDocument.create();
+    const front = await PDFDocument.load(frontBytes);
+    const main = await PDFDocument.load(mainBytes);
+    (await out.copyPages(front, front.getPageIndices())).forEach(p => out.addPage(p));
+    (await out.copyPages(main, main.getPageIndices())).forEach(p => out.addPage(p));
+    return { bytes: await out.save(), frontPages: front.getPageCount() };
   }
 
   async refreshPreview() {
@@ -725,27 +912,78 @@ class App {
 
       this.setPreviewLoading(true, "Laying out sheets…");
 
+      // Meesho: checks, cards, order and picklist. Removed labels are tracked by their ORIGINAL number.
+      const meesho = this.isMeeshoSelected();
+      let layoutBuffers = croppedBuffers;
+      let layoutSkip = this.excludedUnits;
+      let flags = [];
+      this.unitOrder = null;
+      this.picklistBytes = null;
+      const checksBlock = document.getElementById("preview-checks-block");
+      if (checksBlock) checksBlock.hidden = !meesho;
+      if (meesho) {
+        this.setPreviewLoading(true, "Adding cards…");
+        flags = this.activeFlags();
+        this.renderChecks(flags);
+        const fallbackStore = (this.currentLabels.find(l => l && l.returnName) || {}).returnName || "";
+        const dec = await MeeshoExtras.decorate(croppedBuffers, this.currentLabels, {
+          settings: this.extras, mode, exclude: this.excludedUnits, fallbackStore
+        });
+        if (seq !== this._previewSeq) return;
+        if (dec) {
+          layoutBuffers = [dec.bytes];
+          layoutSkip = null;
+          this.unitOrder = dec.order;
+          const kept = dec.order.map(u => this.currentLabels[u]).filter(Boolean);
+          if (this.extras.picklist && kept.length) {
+            this.picklistBytes = await MeeshoExtras.buildPicklist(kept, flags, {
+              storeName: this.extras.storeName || fallbackStore, sort: this.extras.sort
+            });
+            if (seq !== this._previewSeq) return;
+          }
+        } else {
+          layoutBuffers = [];
+        }
+      }
+      const toOriginal = i => (this.unitOrder ? this.unitOrder[i] : i);
+      const flagUnits = new Map();
+      flags.forEach(f => f.units.forEach(u => { if (!flagUnits.has(u)) flagUnits.set(u, f); }));
+
+      const pickBtn = document.getElementById("btn-preview-picklist");
+      if (pickBtn) pickBtn.hidden = !(this.picklistBytes && !mode.startsWith("A4 Sheet"));
+
       if (mode === "PNG ZIP") {
-        await this._renderPngPreview(croppedBuffers, tmpl, seq);
+        await this._renderPngPreview(layoutBuffers, tmpl, seq, layoutSkip, toOriginal, flagUnits);
         return;
       }
 
-      let result;
-      if (mode.startsWith("Thermal")) {
-        result = await PDFEngine.exportThermal(croppedBuffers, mode, {
-          skipUnits: this.excludedUnits,
+      let result = null;
+      if (layoutBuffers.length === 0) {
+        result = null;
+      } else if (mode.startsWith("Thermal")) {
+        result = await PDFEngine.exportThermal(layoutBuffers, mode, {
+          skipUnits: layoutSkip,
           withMeta: true
         });
       } else {
         let rows = 2, cols = 2;
         if (mode.includes("6-up")) { rows = 2; cols = 3; }
         else if (mode.includes("2-up")) { rows = 2; cols = 1; }
-        result = await PDFEngine.exportGrid(croppedBuffers, rows, cols, "A4", cutMarks, zoom, {
-          skipUnits: this.excludedUnits,
+        result = await PDFEngine.exportGrid(layoutBuffers, rows, cols, "A4", cutMarks, zoom, {
+          skipUnits: layoutSkip,
           withMeta: true
         });
       }
       if (seq !== this._previewSeq) return;
+
+      // A4 output: the picklist goes in front of the label sheets, so one print does everything
+      if (result && result.bytes && this.picklistBytes && mode.startsWith("A4 Sheet")) {
+        const merged = await this.prependPages(this.picklistBytes, result.bytes);
+        if (seq !== this._previewSeq) return;
+        result.bytes = merged.bytes;
+        result.placements = [...Array.from({ length: merged.frontPages }, () => []), ...result.placements];
+        result.frontPages = merged.frontPages;
+      }
 
       if (!result || !result.bytes) {
         this.previewBytes = null;
@@ -807,22 +1045,27 @@ class App {
           rmBtn.type = "button";
           rmBtn.className = "preview-label-remove";
           rmBtn.title = "Remove this label from output";
-          rmBtn.setAttribute("aria-label", `Remove label ${p.unitIndex + 1} from output`);
+          const orig = toOriginal(p.unitIndex);
+          rmBtn.setAttribute("aria-label", `Remove label ${orig + 1} from output`);
           rmBtn.textContent = "×";
           const leftPct = Math.min(97.5, Math.max(3, (p.xNorm + p.wNorm) * 100));
           const topPct = Math.min(96, Math.max(2.5, p.yNorm * 100));
           rmBtn.style.left = `${leftPct.toFixed(2)}%`;
           rmBtn.style.top = `${topPct.toFixed(2)}%`;
           rmBtn.addEventListener("click", () => {
-            this.excludedUnits.add(p.unitIndex);
+            this.excludedUnits.add(orig);
             this.refreshPreview();
           });
           wrap.appendChild(rmBtn);
+          const flag = flagUnits.get(orig);
+          if (flag) wrap.appendChild(this.makeFlagBadge(flag, p.xNorm, p.yNorm));
         });
 
         const caption = document.createElement("div");
         caption.className = "preview-sheet-caption";
-        caption.textContent = `Sheet ${pageNum} of ${totalSheets}`;
+        caption.textContent = pageNum <= (result.frontPages || 0)
+          ? `Picklist · page ${pageNum} of ${totalSheets}`
+          : `Sheet ${pageNum} of ${totalSheets}`;
 
         card.append(wrap, caption);
         sheetsEl?.appendChild(card);
@@ -856,17 +1099,27 @@ class App {
     }
   }
 
-  async _renderPngPreview(croppedBuffers, tmpl, seq) {
+  makeFlagBadge(flag, xNorm, yNorm) {
+    const b = document.createElement("span");
+    b.className = `preview-flag-badge is-${flag.level}`;
+    b.textContent = flag.type === "Risky COD" ? "Check COD" : flag.type === "Exact duplicate" ? "Duplicate" : "Double order?";
+    b.title = flag.why.join(" · ");
+    b.style.left = `${Math.min(80, Math.max(1, xNorm * 100 + 1)).toFixed(2)}%`;
+    b.style.top = `${Math.min(95, Math.max(1, yNorm * 100 + 1)).toFixed(2)}%`;
+    return b;
+  }
+
+  async _renderPngPreview(croppedBuffers, tmpl, seq, skip = this.excludedUnits, toOriginal = i => i, flagUnits = new Map()) {
     const sheetsEl = document.getElementById("preview-sheets");
     const dlBtn = document.getElementById("btn-preview-download");
     const subtitle = document.getElementById("preview-subtitle");
     if (sheetsEl) sheetsEl.textContent = "";
 
-    const zipBytes = await PDFEngine.exportPNGZip(
+    const zipBytes = croppedBuffers.length ? await PDFEngine.exportPNGZip(
       croppedBuffers,
       Security.safeFilePart(tmpl.marketplace),
-      { skipUnits: this.excludedUnits }
-    );
+      { skipUnits: skip }
+    ) : null;
     if (seq !== this._previewSeq) return;
     this.previewBytes = zipBytes;
 
@@ -876,8 +1129,9 @@ class App {
       const pdf = await pdfjsLib.getDocument({ data: pdfBytes.slice(0), ...PDFJS_SAFE_OPTS }).promise;
       try {
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-          const idx = unitIndex++;
-          if (this.excludedUnits.has(idx)) continue;
+          const pos = unitIndex++;
+          if (skip && skip.has(pos)) continue;
+          const idx = toOriginal(pos);
           const page = await pdf.getPage(pageNum);
           const baseVp = page.getViewport({ scale: 1.0 });
           const renderScale = Math.min(2.0, Math.max(1.2, 900 / Math.max(baseVp.width, baseVp.height)));
@@ -910,6 +1164,8 @@ class App {
             this.refreshPreview();
           });
           wrap.appendChild(rmBtn);
+          const flag = flagUnits.get(idx);
+          if (flag) wrap.appendChild(this.makeFlagBadge(flag, 0, 0));
 
           const caption = document.createElement("div");
           caption.className = "preview-sheet-caption";
@@ -1069,6 +1325,8 @@ class App {
       invGroup.classList.toggle("is-disabled", !isMeesho);
       invInput.disabled = !isMeesho;
     }
+    const extrasCard = document.getElementById("process-extras-card");
+    if (extrasCard) extrasCard.hidden = !(isMeesho && window.MeeshoExtras);
     let out, unit;
     if (mode === "PNG ZIP") { out = labels; unit = labels === 1 ? "image" : "images"; }
     else if (mode.startsWith("Thermal")) { out = labels; unit = labels === 1 ? "page" : "pages"; }

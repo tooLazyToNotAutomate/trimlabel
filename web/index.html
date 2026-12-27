@@ -445,6 +445,108 @@
         </div>
       </div>
 
+      <div class="card extras-card" id="process-extras-card" hidden>
+        <h3 class="card-title"><span class="step-num">3</span>Meesho extras <span class="badge">New</span></h3>
+        <p class="extras-intro">Print a thank-you card and your store QR under every label. Your choices are saved on this device, so you only set them once.</p>
+
+        <div class="extras-grid">
+          <div class="extras-col">
+            <label class="switch" for="extra-thanks">
+              <input type="checkbox" id="extra-thanks" data-extra="thanks">
+              <span class="switch-track"></span>
+              <span>Thank-you &amp; rating card</span>
+            </label>
+            <div class="form-group extra-thanks-only">
+              <label for="extra-msg">Message</label>
+              <select id="extra-msg" data-extra="msg">
+                <option value="0">Thank you for shopping with us! We hope you loved your purchase. Please rate &amp; review our product on Meesho.</option>
+                <option value="1">Thank you for your order! Your review means a lot to us.</option>
+                <option value="2">Loved your product? Please share your feedback on Meesho.</option>
+                <option value="3">Thank you for supporting a small Indian business!</option>
+                <option value="4">Packed with care, just for you. Enjoy your purchase!</option>
+                <option value="5">Happy with your order? Please rate the product on Meesho.</option>
+                <option value="6">Facing any issue? Please contact us through the Meesho app before leaving a review. We will fix it.</option>
+                <option value="7">Your rating helps other buyers and helps us grow. Thank you!</option>
+                <option value="8">Thank you for choosing us. See you again soon!</option>
+                <option value="9">Please record an unboxing video while opening this parcel. It helps with any return or damage claim.</option>
+                <option value="10">Aapka order pasand aaya? Meesho par 5 star rating zaroor dein!</option>
+                <option value="11">Dhanyavaad! Aapki rating se humein aage badhne mein madad milti hai.</option>
+                <option value="custom">Custom text…</option>
+              </select>
+              <div class="extra-custom-wrap" hidden>
+                <textarea id="extra-custom" data-extra="custom" maxlength="140" rows="3" placeholder="Write your own message"></textarea>
+                <div class="field-note extra-custom-note"><span>Use English letters (Hinglish is fine). Hindi script cannot be printed.</span><span class="extra-custom-count">0/140</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="extras-col">
+            <label class="switch" for="extra-qr">
+              <input type="checkbox" id="extra-qr" data-extra="qr">
+              <span class="switch-track"></span>
+              <span>Store QR card</span>
+            </label>
+            <div class="form-group extra-qr-only">
+              <label for="extra-store-name">Store name</label>
+              <input type="text" id="extra-store-name" data-extra="storeName" maxlength="40" placeholder="e.g. Elite Choice Enterprises" autocomplete="organization">
+            </div>
+            <div class="form-group extra-qr-only">
+              <label for="extra-link">Meesho store link</label>
+              <input type="url" id="extra-link" data-extra="link" maxlength="300" placeholder="https://www.meesho.com/your-store" inputmode="url" spellcheck="false" autocomplete="url">
+              <div class="field-note" id="extra-link-status" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <span class="field-label extras-label">Card style</span>
+        <div class="layout-grid extras-style-grid" role="radiogroup" aria-label="Card style">
+          <label class="layout-card" for="extra-style-classic">
+            <input type="radio" name="extra-style-process" id="extra-style-classic" value="classic" data-extra="style">
+            <span class="opt-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+            <span class="style-thumb"><svg viewBox="0 0 160 56" aria-hidden="true"><rect x="2" y="4" width="58" height="48" fill="none" stroke="#1b1b39" stroke-width="1.6" stroke-dasharray="4 3"/><rect x="12" y="15" width="38" height="4" rx="2" fill="#1b1b39"/><rect x="16" y="23" width="30" height="4" rx="2" fill="#1b1b39"/><text x="31" y="42" font-size="9" text-anchor="middle" fill="#1b1b39">★★★★★</text><rect x="66" y="4" width="92" height="48" rx="8" fill="none" stroke="#1b1b39" stroke-width="1.6"/><rect x="74" y="16" width="34" height="5" rx="2" fill="#1b1b39"/><rect x="74" y="25" width="40" height="5" rx="2" fill="#1b1b39"/><rect x="74" y="36" width="28" height="3" rx="1.5" fill="#6b6f8f"/><rect x="122" y="11" width="30" height="30" fill="#1b1b39"/><rect x="127" y="16" width="8" height="8" fill="#fff"/><rect x="139" y="28" width="8" height="8" fill="#fff"/></svg></span>
+            <span class="opt-text"><span class="opt-title">Classic</span><span class="opt-sub">Dashed thank-you + store box</span></span>
+          </label>
+          <label class="layout-card" for="extra-style-modern">
+            <input type="radio" name="extra-style-process" id="extra-style-modern" value="modern" data-extra="style">
+            <span class="opt-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+            <span class="style-thumb"><svg viewBox="0 0 160 56" aria-hidden="true"><rect x="2" y="4" width="76" height="48" rx="6" fill="none" stroke="#1b1b39" stroke-width="1.6"/><path d="M8 4h64a6 6 0 0 1 6 6v6H2v-6a6 6 0 0 1 6-6z" fill="#1b1b39"/><rect x="8" y="24" width="60" height="4" rx="2" fill="#1b1b39"/><rect x="8" y="32" width="48" height="4" rx="2" fill="#1b1b39"/><rect x="82" y="4" width="76" height="48" rx="6" fill="none" stroke="#1b1b39" stroke-width="1.6"/><path d="M88 4h64a6 6 0 0 1 6 6v6H82v-6a6 6 0 0 1 6-6z" fill="#1b1b39"/><rect x="88" y="24" width="30" height="5" rx="2" fill="#1b1b39"/><rect x="88" y="33" width="24" height="3" rx="1.5" fill="#6b6f8f"/><rect x="126" y="20" width="28" height="28" fill="#1b1b39"/><rect x="131" y="25" width="7" height="7" fill="#fff"/></svg></span>
+            <span class="opt-text"><span class="opt-title">Modern</span><span class="opt-sub">Bold black headers</span></span>
+          </label>
+          <label class="layout-card" for="extra-style-minimal">
+            <input type="radio" name="extra-style-process" id="extra-style-minimal" value="minimal" data-extra="style">
+            <span class="opt-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+            <span class="style-thumb"><svg viewBox="0 0 160 56" aria-hidden="true"><rect x="2" y="16" width="94" height="24" rx="3" fill="none" stroke="#1b1b39" stroke-width="1.4" stroke-dasharray="3 2.5"/><text x="8" y="31.5" font-size="7" fill="#1b1b39">★★★★★</text><rect x="44" y="24" width="46" height="3" rx="1.5" fill="#1b1b39"/><rect x="44" y="30" width="36" height="3" rx="1.5" fill="#1b1b39"/><rect x="102" y="16" width="56" height="24" rx="3" fill="none" stroke="#1b1b39" stroke-width="1.4"/><rect x="105" y="19" width="18" height="18" fill="#1b1b39"/><rect x="128" y="23" width="26" height="3" rx="1.5" fill="#6b6f8f"/><rect x="128" y="30" width="20" height="3" rx="1.5" fill="#1b1b39"/></svg></span>
+            <span class="opt-text"><span class="opt-title">Minimal strip</span><span class="opt-sub">Slim, saves paper</span></span>
+          </label>
+        </div>
+
+        <div class="form-row extras-row">
+          <div class="form-group">
+            <span class="field-label">Boxes</span>
+            <div class="segmented" role="radiogroup" aria-label="Two boxes or one box">
+              <label><input type="radio" name="extra-layout-process" value="split" data-extra="layout"><span>Two boxes</span></label>
+              <label><input type="radio" name="extra-layout-process" value="combined" data-extra="layout"><span>One box</span></label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="extra-sort">Label order</label>
+            <select id="extra-sort" data-extra="sort">
+              <option value="pdf">As in the PDF</option>
+              <option value="sku">By SKU (same products together)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <span class="field-label">Picklist</span>
+            <label class="switch" for="extra-picklist">
+              <input type="checkbox" id="extra-picklist" data-extra="picklist">
+              <span class="switch-track"></span>
+              <span>Add picklist with SKU quantities</span>
+            </label>
+          </div>
+        </div>
+        <p class="field-note">The preview also checks for duplicate orders and risky COD addresses. It only warns you. Nothing is removed unless you choose to.</p>
+      </div>
+
       <div class="action-bar">
         <div class="action-stats" id="process-summary" role="status" aria-live="polite">
           <div><b id="sum-labels">0</b><span>labels</span></div>
@@ -515,6 +617,51 @@
                 <span>Show cutting guides</span>
               </label>
             </div>
+          </div>
+
+          <div class="preview-ctrl-block preview-checks-block" id="preview-checks-block" hidden>
+            <span class="field-label">Check before you print <span class="checks-count" id="preview-checks-count" hidden></span></span>
+            <div class="preview-checks-list" id="preview-checks-list" aria-live="polite"></div>
+          </div>
+
+          <div class="preview-ctrl-block preview-extras-block" id="preview-extras-block" hidden>
+            <span class="field-label">Meesho extras</span>
+            <div class="preview-ctrl-switches">
+              <label class="switch" for="pv-extra-thanks">
+                <input type="checkbox" id="pv-extra-thanks" data-extra="thanks">
+                <span class="switch-track"></span>
+                <span>Thank-you card</span>
+              </label>
+              <label class="switch" for="pv-extra-qr">
+                <input type="checkbox" id="pv-extra-qr" data-extra="qr">
+                <span class="switch-track"></span>
+                <span>Store QR card</span>
+              </label>
+              <p class="field-note is-warn" id="preview-extra-qr-note" hidden>Add your store link on the previous page to print the QR card.</p>
+              <label class="switch" for="pv-extra-picklist">
+                <input type="checkbox" id="pv-extra-picklist" data-extra="picklist">
+                <span class="switch-track"></span>
+                <span>Picklist page</span>
+              </label>
+            </div>
+            <div id="preview-extra-style-row" class="pv-extra-style">
+              <div class="segmented" role="radiogroup" aria-label="Card style">
+                <label><input type="radio" name="extra-style-preview" value="classic" data-extra="style"><span>Classic</span></label>
+                <label><input type="radio" name="extra-style-preview" value="modern" data-extra="style"><span>Modern</span></label>
+                <label><input type="radio" name="extra-style-preview" value="minimal" data-extra="style"><span>Minimal</span></label>
+              </div>
+            </div>
+            <p class="field-note" id="preview-extra-thermal-note" hidden>3&times;5 pages are small, so the slim Minimal style is used.</p>
+            <div class="segmented" role="radiogroup" aria-label="Two boxes or one box">
+              <label><input type="radio" name="extra-layout-preview" value="split" data-extra="layout"><span>Two boxes</span></label>
+              <label><input type="radio" name="extra-layout-preview" value="combined" data-extra="layout"><span>One box</span></label>
+            </div>
+            <label for="pv-extra-sort" class="sr-label">Label order</label>
+            <select id="pv-extra-sort" data-extra="sort">
+              <option value="pdf">Order: as in the PDF</option>
+              <option value="sku">Order: by SKU</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-preview-picklist" hidden><svg class="icon icon-sm"><use href="#i-download"/></svg>Download picklist (A4)</button>
           </div>
 
           <div class="preview-ctrl-block preview-files-block">
@@ -707,6 +854,8 @@
   <script src="shared/js/security.js"></script>
   <script src="shared/js/template_manager.js"></script>
   <script src="shared/js/pdf_engine.js"></script>
+  <script src="shared/vendor/qrcode-generator.js"></script>
+  <script src="shared/js/meesho_extras.js"></script>
   <script src="js/app.js"></script>
 
 </body>

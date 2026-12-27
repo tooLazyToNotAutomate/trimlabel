@@ -17,6 +17,9 @@ TrimLabel works with **Flipkart**, **Meesho**, **Amazon** and **Shiprocket** lab
 | **Flexible layouts** | Thermal 3x5 / 4x6, A4 with 2, 4 or 6 labels per sheet, or PNG images in a ZIP. |
 | **Cut guides** | Optional corner marks for clean cutting. |
 | **Batch ready** | Add one file or hundreds in a single go. |
+| **Meesho thank-you & store QR cards** | Prints a rating card and your store QR under each Meesho label. Three styles (Classic, Modern, Minimal strip), two boxes or one, 12 ready messages or your own. Your store link is saved in your browser. |
+| **Picklist & SKU sort** | An A4 picklist with SKU quantities, COD/prepaid and courier counts. Labels can be sorted by SKU. |
+| **Order checks** | Warns about duplicate labels, possible double orders and risky COD addresses. It never removes a label unless you choose to. |
 | **Activity log** | Recent print jobs, stored only in your browser. |
 
 ## How it works
